@@ -1,0 +1,438 @@
+// Marathi Food Mela booking platform
+// SQLite for local development; switch provider to "postgresql" for production.
+// Enumerated values are stored as strings and validated in src/lib/validation.ts,
+// so the schema works unchanged on both databases.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  phone          String?
+  passwordHash   String
+  role           String    @default("CUSTOMER") // CUSTOMER | ADMIN
+  marketingOptIn Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[]
+  dishInterests  DishInterest[]
+  interests      FestivalInterest[]
+  loyalty        LoyaltyEntry[]
+}
+
+model Venue {
+  id           String     @id @default(cuid())
+  name         String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  postcode     String
+  capacity     Int
+  kitchen      String     @default("FULL") // FULL | WELL_EQUIPPED | BASIC
+  meatAllowed  Boolean    @default(true)
+  mapUrl       String?
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  festivals    Festival[]
+}
+
+model Ingredient {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  unit        String       @default("KG") // KG | LITRE | EACH  (price is per this unit)
+  pricePence  Int
+  allergens   String       @default("") // comma-separated codes, see src/lib/allergens.ts
+  supplier    String?
+  stockOnHand Float        @default(0) // in kg, litres or pieces (same unit as the price)
+  packSize    Float? // bought in packs of this size, e.g. 10 (kg sack); empty = loose
+  packLabel   String? // e.g. "10 kg sack"
+  stockUpdatedAt DateTime?
+  reorderLevel Float? // warn when stock falls to this level or below
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  recipeLines RecipeLine[]
+  stockMoves  StockMovement[]
+}
+
+/// Every change to an ingredient's stock, so stock on hand can always be explained.
+/// change is + for goods in and - for goods out, in the ingredient's unit (kg, litres or pieces).
+model StockMovement {
+  id           String     @id @default(cuid())
+  ingredientId String
+  kind         String // RECEIVE | USE | WASTE | COUNT (stock-take correction) | ADJUST
+  change       Float
+  balanceAfter Float
+  costPence    Int? // what was paid, for goods received
+  note         String?
+  festivalId   String?
+  actorId      String?
+  createdAt    DateTime   @default(now())
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([ingredientId, createdAt])
+  @@index([createdAt])
+}
+
+model MenuItem {
+  id                String             @id @default(cuid())
+  name              String             @unique
+  nameMr            String?
+  description       String?
+  category          String // see MENU_CATEGORIES
+  diet              String             @default("VEG") // VEG | VEGAN | EGG | NONVEG
+  spiceLevel        Int                @default(1) // 0-3
+  isGlutenFree      Boolean            @default(false)
+  isJainOption      Boolean            @default(false)
+  isFasting         Boolean            @default(false)
+  isHalal           Boolean            @default(false)
+  portion           String?
+  defaultPricePence Int                @default(0)
+  active            Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  recipeLines       RecipeLine[]
+  festivalItems     FestivalMenuItem[]
+  media             MediaAsset[]
+}
+
+model RecipeLine {
+  id           String     @id @default(cuid())
+  menuItemId   String
+  ingredientId String
+  quantity     Float // grams (KG), millilitres (LITRE) or count (EACH) per portion
+  menuItem     MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([menuItemId, ingredientId])
+}
+
+model Festival {
+  id                   String             @id @default(cuid())
+  slug                 String             @unique
+  title                String
+  titleMr              String?
+  tagline              String?
+  description          String
+  theme                String?
+  status               String             @default("DRAFT") // DRAFT | PUBLISHED | CANCELLED | COMPLETED
+  venueId              String
+  startsAt             DateTime
+  endsAt               DateTime
+  bookingOpensAt       DateTime?
+  bookingClosesAt      DateTime?
+  maxTicketsPerBooking Int                @default(10)
+  dressCode            String?
+  cancellationPolicy   String?
+  terms                String? // event-specific terms and conditions; guests accept these when booking
+  instructions         String? // arrival, parking, what to bring; shown on the confirmation
+  isUnlimited          Boolean            @default(true)
+  refillFactor         Float              @default(1.3) // extra food for unlimited refills, used by the prep sheet
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  venue                Venue              @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  sittings             Sitting[]
+  ticketTypes          TicketType[]
+  menuItems            FestivalMenuItem[]
+  bookings             Booking[]
+  interests            FestivalInterest[]
+  offers               Offer[]
+  media                MediaAsset[]
+  heroSlides           HeroSlide[]
+
+  @@index([status, startsAt])
+}
+
+model Sitting {
+  id         String    @id @default(cuid())
+  festivalId String
+  label      String
+  startsAt   DateTime
+  endsAt     DateTime
+  capacity   Int
+  festival   Festival  @relation(fields: [festivalId], references: [id], onDelete: Cascade)
+  bookings   Booking[]
+}
+
+model TicketType {
+  id            String        @id @default(cuid())
+  festivalId    String
+  name          String
+  description   String?
+  kind          String        @default("ADMISSION") // ADMISSION (takes a seat) | ADDON
+  offering      String? // menu section this ticket gives access to: LUNCH | NONVEG | FASTING | BREAKFAST | CHAAT ...
+  capacity      Int? // optional limit across the whole festival, e.g. 25 non-veg portions
+  portionFactor Float         @default(1) // how much one ticket eats for planning: 1 adult, 0.5 child
+  pricePence    Int
+  maxPerBooking Int           @default(10)
+  active        Boolean       @default(true)
+  sortOrder     Int           @default(0)
+  festival      Festival      @relation(fields: [festivalId], references: [id], onDelete: Cascade)
+  bookingLines  BookingLine[]
+}
+
+model FestivalMenuItem {
+  id         String   @id @default(cuid())
+  festivalId String
+  menuItemId String
+  section    String   @default("LUNCH") // BREAKFAST | LUNCH | NONVEG | CHAAT | SWEETS | FASTING | DRINKS
+  included   Boolean  @default(true) // part of the ticket; false = sold separately at the event
+  pricePence Int? // shown when not included
+  portionsPerGuest Float @default(1) // for the prep sheet, e.g. 2 chapatis per guest
+  sortOrder  Int      @default(0)
+  festival   Festival       @relation(fields: [festivalId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem       @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  interests  DishInterest[]
+
+  @@unique([festivalId, menuItemId])
+}
+
+// A guest's "looking forward to this" on a dish at a festival. Helps the kitchen plan quantities.
+model DishInterest {
+  id                 String           @id @default(cuid())
+  userId             String
+  festivalMenuItemId String
+  createdAt          DateTime         @default(now())
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  festivalMenuItem   FestivalMenuItem @relation(fields: [festivalMenuItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, festivalMenuItemId])
+}
+
+// Register interest / waitlist: for sold-out offerings, full sittings or festivals not yet open.
+model FestivalInterest {
+  id         String    @id @default(cuid())
+  festivalId String
+  userId     String
+  offering   String? // a menu section, or null for "any seat"
+  sittingId  String?
+  partySize  Int       @default(1)
+  note       String?
+  status     String    @default("WAITING") // WAITING | CONTACTED | BOOKED | CLOSED
+  createdAt  DateTime  @default(now())
+  festival   Festival  @relation(fields: [festivalId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([festivalId, userId, offering])
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  reference       String        @unique
+  userId          String
+  festivalId      String
+  sittingId       String
+  status          String        @default("PENDING_PAYMENT") // PENDING_PAYMENT | CONFIRMED | CANCELLED | EXPIRED | REFUNDED
+  seats           Int
+  subtotalPence   Int
+  discountPence   Int           @default(0) // from an offer
+  offerId         String?
+  pointsRedeemed  Int           @default(0)
+  pointsValuePence Int          @default(0) // discount from loyalty points
+  pointsEarned    Int           @default(0)
+  feePence        Int           @default(0)
+  totalPence      Int
+  currency        String        @default("GBP")
+  holdExpiresAt   DateTime?
+  paymentProvider String
+  paymentRef      String?
+  allergyNotes    String?
+  phone           String?
+  checkedInAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  festival        Festival      @relation(fields: [festivalId], references: [id], onDelete: Restrict)
+  sitting         Sitting       @relation(fields: [sittingId], references: [id], onDelete: Restrict)
+  offer           Offer?        @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  lines           BookingLine[]
+  loyalty         LoyaltyEntry[]
+
+  @@index([sittingId, status])
+  @@index([userId])
+}
+
+model BookingLine {
+  id             String     @id @default(cuid())
+  bookingId      String
+  ticketTypeId   String
+  name           String
+  kind           String
+  quantity       Int
+  unitPricePence Int
+  totalPence     Int
+  booking        Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  ticketType     TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+}
+
+// Offer designer: promo codes and automatic offers (early bird, group, festival specials).
+model Offer {
+  id              String    @id @default(cuid())
+  name            String
+  description     String?
+  code            String?   @unique // null = applied automatically when the rules match
+  kind            String    @default("PERCENT") // PERCENT | FIXED | PER_SEAT
+  value           Int // PERCENT: whole percent; FIXED: pence off the order; PER_SEAT: pence off each seat
+  festivalId      String? // null = any festival
+  minSeats        Int       @default(1)
+  minSubtotalPence Int      @default(0)
+  maxDiscountPence Int? // cap on the discount
+  validFrom       DateTime?
+  validUntil      DateTime?
+  bookBeforeDays  Int? // early bird: only when booking at least this many days before the festival
+  newCustomersOnly Boolean  @default(false)
+  maxUses         Int? // total confirmed uses
+  maxUsesPerUser  Int       @default(1)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  festival        Festival? @relation(fields: [festivalId], references: [id], onDelete: Cascade)
+  bookings        Booking[]
+}
+
+// Loyalty scheme designer. Single row (id = 1).
+model LoyaltyScheme {
+  id                Int      @id @default(1)
+  enabled           Boolean  @default(false)
+  name              String   @default("Mela Mitra")
+  nameMr            String?  @default("मेळा मित्र")
+  pointsPerPound    Int      @default(10) // earned per £1 paid
+  pointValuePence   Int      @default(1) // what 1 point is worth when redeemed
+  minRedeemPoints   Int      @default(200)
+  maxRedeemPercent  Int      @default(50) // most of an order that points can pay for
+  expiryMonths      Int      @default(12) // 0 = never
+  welcomeBonus      Int      @default(100)
+  updatedAt         DateTime @updatedAt
+}
+
+model LoyaltyTier {
+  id                String @id @default(cuid())
+  name              String
+  minLifetimePoints Int // points earned ever, to reach this tier
+  multiplier        Float  @default(1) // earning boost, e.g. 1.25
+  perks             String?
+  color             String @default("#f2b705")
+}
+
+// Every change to a member's points. The balance is the sum of unexpired entries.
+model LoyaltyEntry {
+  id        String    @id @default(cuid())
+  userId    String
+  points    Int // positive = earned or returned, negative = spent or reversed
+  kind      String // WELCOME | EARN | REDEEM | RETURN | REVERSE | ADJUST
+  bookingId String?
+  note      String?
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking   Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+// Single row (id = 1). Secrets are encrypted with APP_ENCRYPTION_KEY.
+model PaymentConfig {
+  id               Int      @id @default(1)
+  provider         String   @default("SIMULATED") // SIMULATED | STRIPE
+  mode             String   @default("TEST") // TEST | LIVE
+  currency         String   @default("GBP")
+  publishableKey   String?
+  secretKeyEnc     String?
+  secretKeyLast4   String?
+  webhookSecretEnc String?
+  bookingFeePence  Int      @default(0)
+  pricesIncludeVat Boolean  @default(true)
+  vatNumber        String?
+  holdMinutes      Int      @default(30)
+  updatedAt        DateTime @updatedAt
+  updatedById      String?
+}
+
+// Stripe webhook events already handled, so a retried event is applied once.
+model ProcessedEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
+/// A photo or video of a dish or a festival. Files live in UPLOAD_DIR and are served from /media/<fileName>.
+model MediaAsset {
+  id          String    @id @default(cuid())
+  kind        String // IMAGE | VIDEO
+  fileName    String    @unique // random name, e.g. 3f9c...e1.webp
+  mimeType    String
+  sizeBytes   Int
+  alt         String? // describes the photo for screen readers
+  caption     String?
+  credit      String? // photographer and licence, e.g. "Photo: A. Name, CC BY-SA 4.0"; shown under the photo
+  slot        String? // site-wide photo: HERO | NAUVARI | PAITHANI | PHETA | ATMOSPHERE (no dish or festival)
+  isCover     Boolean   @default(false) // the main photo shown on cards
+  sortOrder   Int       @default(0)
+  menuItemId  String?
+  festivalId  String?
+  heroSlideId String?
+  createdAt   DateTime  @default(now())
+  menuItem    MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  festival    Festival? @relation(fields: [festivalId], references: [id], onDelete: Cascade)
+  heroSlide   HeroSlide? @relation(fields: [heroSlideId], references: [id], onDelete: Cascade)
+
+  @@index([menuItemId, sortOrder])
+  @@index([festivalId, sortOrder])
+  @@index([slot, sortOrder])
+  @@index([heroSlideId, sortOrder])
+}
+
+/// A slide in the home page carousel: headline, key points and a group of dishes on a woven backdrop.
+/// Linked to a festival, its title, date and booking button come from the festival automatically.
+model HeroSlide {
+  id         String       @id @default(cuid())
+  eyebrow    String? // short Marathi line above the headline
+  title      String // *word* is shown in italic accent
+  subtitle   String?
+  points     String? // key points, one per line
+  ctaLabel   String?
+  ctaHref    String?
+  cta2Label  String?
+  cta2Href   String?
+  theme      String       @default("rani") // rani | paithani | hirva | kali | morpankhi | maroon
+  badge      String? // menu badge: VEG | NONVEG | FASTING | CHAAT
+  festivalId String?
+  active     Boolean      @default(true)
+  sortOrder  Int          @default(0)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  festival   Festival?    @relation(fields: [festivalId], references: [id], onDelete: SetNull)
+  media      MediaAsset[]
+
+  @@index([active, sortOrder])
+}
+
+/// Editable site text and settings, one JSON document per section (general, home, carousel, ourCook, legal).
+/// Missing or invalid values fall back to the defaults in src/lib/site-content.ts.
+model SiteContent {
+  key         String   @id
+  value       String
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}

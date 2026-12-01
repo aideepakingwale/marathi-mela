@@ -1,26 +1,352 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Marathi palette: bhagwa saffron, paithani maroon, halad turmeric, keli banana-leaf green, peacock blue */
+@theme {
+  --color-saffron: #d9600b;
+  --color-saffron-light: #fbe3cc;
+  --color-maroon: #7a1f2b;
+  --color-maroon-dark: #5c1520;
+  --color-turmeric: #f2b705;
+  --color-turmeric-light: #fff3c4;
+  --color-leaf: #2f6b3a;
+  --color-leaf-light: #e3f0e1;
+  --color-peacock: #0f5f6b;
+  --color-cream: #fff8ec;
+  --color-sand: #f3e6cf;
+  --color-ink: #2b1a12;
+  --color-muted: #6b5546;
+  /* Paithani silk: rani pink, deep purple, parrot green, and zari gold thread */
+  --color-rani: #b3125c;
+  --color-rani-light: #fbe1ec;
+  --color-paithani: #4e1440;
+  --color-popati: #2f8a55;
+  --color-zari: #d9a92b;
+  --color-zari-light: #f5d77a;
+  /* Nauvari saree colours: rani body with hirva (green) kath is the classic pairing */
+  --color-hirva: #1d6b3f;
+  --color-hirva-dark: #134a2b;
+  --color-morpankhi: #0d5c63;
+  --color-kali: #1e1416;
+  /* Each stack lists the Latin font first and the Devanagari font second, so mixed English and Marathi
+     text automatically uses the right typeface for each script. */
+  --font-display: var(--font-playfair), var(--font-gotu), Georgia, serif;
+  --font-sans: var(--font-jakarta), var(--font-gotu), var(--font-mukta), system-ui, sans-serif;
+  --font-marathi: var(--font-gotu), var(--font-mukta), serif;
+  --font-script: var(--font-greatvibes), var(--font-gotu), cursive;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html { background: var(--color-cream); color: var(--color-ink); scroll-behavior: smooth; }
+  /* A faint woven texture, like handloom cotton */
+  /* Page body: cream cotton with faint zari buttis, like the body of a Nauvari */
+  body {
+    background-image:
+      radial-gradient(circle, rgb(217 169 43 / .20) 1.6px, transparent 2.2px),
+      radial-gradient(circle, rgb(179 18 92 / .10) 1.2px, transparent 1.8px);
+    background-size: 34px 34px, 34px 34px;
+    background-position: 0 0, 17px 17px;
   }
+  body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--font-display); color: var(--color-maroon); line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; font-weight: 600; }
+  h1 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.06; }
+  /* Italic accent words in headings: write <em> inside a heading */
+  /* Calligraphy accent: a word written in pen script, in rani ink (zari gold on dark backgrounds) */
+  h1 em, h2 em, h3 em {
+    font-family: var(--font-script); font-style: normal; font-weight: 400;
+    font-size: 1.3em; line-height: .7; letter-spacing: 0; color: var(--color-rani);
+    padding: 0 .08em; text-shadow: 0 1px 0 rgb(255 255 255 / .35);
+  }
+  /* Devanagari runs a little taller than Latin; give Marathi lines room to breathe */
+  [lang="mr"], [lang="hi"] { line-height: 1.45; letter-spacing: 0; }
+  /* Gotu has only a Regular weight. Never let the browser fake a bold (it blurs the conjuncts):
+     bold Marathi is drawn with a thin outline in the text's own colour instead (see .mr-bold). */
+  [lang="mr"], [lang="hi"] { font-synthesis-weight: none; }
+  h1[lang="mr"], h2[lang="mr"], h3[lang="mr"], h1 [lang="mr"], h2 [lang="mr"], h3 [lang="mr"],
+  .eyebrow, .mr-bold, strong[lang="mr"], b[lang="mr"] { -webkit-text-stroke: .042em currentColor; paint-order: stroke fill; }
+  body { font-feature-settings: "ss01", "cv11"; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-zari-light); color: var(--color-ink); }
+  a { text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--color-zari); outline-offset: 2px; border-radius: 4px; }
+  input, select, textarea { font: inherit; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Woven Paithani band: zari diamonds on rani silk between gold kadi lines */
+  .paithani-band {
+    height: 14px;
+    background:
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 0 / 100% 2px no-repeat,
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 100% / 100% 2px no-repeat,
+      linear-gradient(135deg, transparent 37%, var(--color-zari-light) 38% 62%, transparent 63%) 0 2px / 10px 10px,
+      linear-gradient(var(--color-rani), var(--color-rani));
+  }
+  .paithani-edge { border-top: 4px solid var(--color-rani); border-bottom: 4px solid var(--color-zari); }
+
+
+  /* ================= Nauvari textile patterns =================
+     Built from the weaves of a nine-yard Nauvari saree:
+     khun (tiny diamond lattice), chaukad (fine checks with zari threads), butti (scattered motifs),
+     nikya (pleat folds), padar (striped pallu end) and kath (the contrasting woven border). */
+
+  /* Khun: the small diamond lattice woven into Maharashtrian blouse fabric */
+  .nv-khun {
+    background-color: var(--color-rani);
+    background-image:
+      radial-gradient(circle, var(--color-zari-light) 0 1.1px, transparent 1.6px),
+      linear-gradient(45deg, rgb(255 255 255 / .09) 25%, transparent 25% 75%, rgb(255 255 255 / .09) 75%),
+      linear-gradient(-45deg, rgb(0 0 0 / .10) 25%, transparent 25% 75%, rgb(0 0 0 / .10) 75%);
+    background-size: 10px 10px, 10px 10px, 10px 10px;
+    background-position: 5px 5px, 0 0, 0 0;
+  }
+  .nv-khun-hirva { background-color: var(--color-hirva); }
+  .nv-khun-paithani { background-color: var(--color-paithani); }
+  .nv-khun-light {
+    background-color: #fff6f0;
+    background-image:
+      radial-gradient(circle, rgb(217 169 43 / .35) 0 1px, transparent 1.5px),
+      linear-gradient(45deg, rgb(179 18 92 / .045) 25%, transparent 25% 75%, rgb(179 18 92 / .045) 75%),
+      linear-gradient(-45deg, rgb(179 18 92 / .045) 25%, transparent 25% 75%, rgb(179 18 92 / .045) 75%);
+    background-size: 12px 12px; background-position: 6px 6px, 0 0, 0 0;
+  }
+
+  /* Chaukad: fine checks with zari threads running both ways */
+  .nv-chaukad {
+    background-color: var(--color-maroon);
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 13px, rgb(217 169 43 / .30) 13px 14px, transparent 14px 16px, rgb(0 0 0 / .14) 16px 18px),
+      repeating-linear-gradient(90deg, transparent 0 13px, rgb(217 169 43 / .30) 13px 14px, transparent 14px 16px, rgb(0 0 0 / .14) 16px 18px);
+  }
+  .nv-chaukad-hirva { background-color: var(--color-hirva-dark); }
+  .nv-chaukad-light {
+    background-color: var(--color-sand);
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 9px, rgb(179 18 92 / .10) 9px 10px),
+      repeating-linear-gradient(90deg, transparent 0 9px, rgb(179 18 92 / .10) 9px 10px);
+  }
+
+  /* Butti: a cream body scattered with zari rui-phool (cotton flower) motifs */
+  .nv-butti {
+    background-color: #fffaf2;
+    background-image:
+      radial-gradient(circle at 50% 50%, rgb(217 169 43 / .45) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 50% 50%, transparent 0 4px, rgb(217 169 43 / .25) 4px 5px, transparent 5.5px),
+      radial-gradient(circle at 50% 50%, rgb(179 18 92 / .22) 0 1.5px, transparent 2px);
+    background-size: 44px 44px, 44px 44px, 44px 44px;
+    background-position: 0 0, 0 0, 22px 22px;
+  }
+
+  /* Padar: the striped pallu end of the saree */
+  .nv-padar {
+    background:
+      repeating-linear-gradient(90deg,
+        var(--color-rani) 0 38px, var(--color-zari) 38px 41px, var(--color-hirva) 41px 47px,
+        var(--color-zari) 47px 50px, var(--color-rani) 50px 64px, var(--color-zari-light) 64px 65px);
+  }
+
+  /* Nikya: the soft pleat folds of a draped Nauvari, as a light-and-shadow overlay */
+  .nv-nikya { position: relative; }
+  .nv-nikya::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg,
+      rgb(255 255 255 / 0) 0 22px, rgb(255 255 255 / .10) 26px, rgb(0 0 0 / .12) 32px, rgb(0 0 0 / 0) 38px);
+    mix-blend-mode: soft-light;
+  }
+
+  /* Kath: a card edged with the woven border, zari-hirva-zari, like the saree's kinar */
+  .card-kath { position: relative; overflow: hidden; }
+  .card-kath::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px;
+    background:
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 0 / 100% 1.5px no-repeat,
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 100% / 100% 1.5px no-repeat,
+      radial-gradient(circle, var(--color-zari-light) 0 1px, transparent 1.4px) 0 0 / 7px 7px,
+      var(--color-hirva);
+  }
+  .card-kath-rani::before { background-color: var(--color-rani); background:
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 0 / 100% 1.5px no-repeat,
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 100% / 100% 1.5px no-repeat,
+      radial-gradient(circle, var(--color-zari-light) 0 1px, transparent 1.4px) 0 0 / 7px 7px,
+      var(--color-rani); }
+
+  /* Thin header band: rani khun with a hirva kath line, the way a Nauvari hem sits on its border */
+  .nauvari-band {
+    height: 12px;
+    background:
+      linear-gradient(var(--color-zari), var(--color-zari)) 0 100% / 100% 1.5px no-repeat,
+      linear-gradient(var(--color-hirva), var(--color-hirva)) 0 calc(100% - 1.5px) / 100% 3px no-repeat,
+      radial-gradient(circle, var(--color-zari-light) 0 1px, transparent 1.5px) 0 0 / 8px 8px,
+      linear-gradient(45deg, rgb(255 255 255 / .10) 25%, transparent 25% 75%, rgb(255 255 255 / .10) 75%) 0 0 / 8px 8px,
+      var(--color-rani);
+  }
+
+  /* Pallu: the broad striped end of a Paithani saree, for feature sections */
+  .pallu {
+    background:
+      radial-gradient(circle at 50% 0, rgb(255 255 255 / .10), transparent 60%),
+      repeating-linear-gradient(90deg, var(--color-paithani) 0 46px, var(--color-zari) 46px 49px, var(--color-rani) 49px 53px, var(--color-zari) 53px 56px);
+  }
+  /* Gold-thread text for Marathi accents */
+  .zari-text {
+    background: linear-gradient(180deg, var(--color-zari-light), var(--color-zari) 55%, #a87b12);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  /* A card edged like a saree border */
+  .card-zari { border-bottom: 4px solid var(--color-zari); box-shadow: 0 1px 2px rgb(43 26 18 / .06), inset 0 -7px 0 -4px var(--color-rani); }
+
+  .card {
+    background: #fff; border: 1px solid rgb(217 169 43 / .28); border-radius: 1.1rem;
+    box-shadow: 0 1px 2px rgb(43 26 18 / .05), 0 8px 24px -12px rgb(78 20 64 / .18);
+  }
+  .card-lift { transition: transform .25s ease, box-shadow .25s ease; }
+  .card-lift:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgb(43 26 18 / .06), 0 22px 40px -18px rgb(78 20 64 / .35); }
+
+  /* Section heading ornament: a zari line with a lotus-bud diamond */
+  .ornament { display: flex; align-items: center; gap: .75rem; color: var(--color-zari); font-size: 1.1rem; line-height: 1; }
+  .ornament::before, .ornament::after { content: ""; height: 1px; flex: 1; max-width: 90px; background: linear-gradient(90deg, transparent, var(--color-zari)); }
+  .ornament::after { background: linear-gradient(90deg, var(--color-zari), transparent); }
+  .eyebrow { font-family: var(--font-marathi); color: var(--color-rani); font-size: 1.25rem; letter-spacing: .01em; }
+  .font-marathi { font-family: var(--font-marathi); }
+
+  /* Calligraphy line: Marathi in Gotu (English in Great Vibes) with zari ink and a swash */
+  .calligraphy {
+    font-family: var(--font-script); font-weight: 400; line-height: 1.5; letter-spacing: .01em;
+    background: linear-gradient(180deg, var(--color-zari-light), var(--color-zari) 55%, #a87b12);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 1px 0 rgb(60 20 10 / .25));
+    -webkit-text-stroke: .04em #e0b445; /* bold weight for Gotu, in zari */
+  }
+  .calligraphy-rani { background: linear-gradient(180deg, #d9387f, var(--color-rani) 60%, #7a0d3e); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke-color: #a3125a; }
+  .swash { display: block; height: 14px; width: 9em; max-width: 100%; margin-top: -.15em; color: var(--color-zari); }
+
+  /* Photo hero: real photo with a warm, readable overlay */
+  .photo-hero { position: relative; isolation: isolate; color: #fff; }
+  .photo-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; z-index: -2; }
+  .photo-hero::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0) 0 40px, rgb(255 255 255 / .05) 46px, rgb(0 0 0 / .10) 54px, rgb(0 0 0 / 0) 62px),
+      linear-gradient(100deg, rgb(43 10 30 / .88) 0%, rgb(78 20 64 / .66) 45%, rgb(43 10 30 / .15) 100%);
+  }
+  .photo-hero h1 { color: #fff; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    border-radius: 9999px; padding: .65rem 1.25rem; font-weight: 600; transition: background-color .15s, transform .15s;
+    min-height: 44px; cursor: pointer;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: linear-gradient(180deg, #e8700f, var(--color-saffron)); color: #fff;
+    box-shadow: 0 6px 16px -8px rgb(217 96 11 / .8), inset 0 1px 0 rgb(255 255 255 / .25), inset 0 -3px 0 var(--color-zari), inset 0 -5px 0 var(--color-hirva);
+  }
+  .btn-primary:hover { background: linear-gradient(180deg, #d9600b, #b9500a); }
+  .btn-zari { background: linear-gradient(180deg, var(--color-zari-light), var(--color-zari)); color: var(--color-paithani); box-shadow: 0 6px 16px -8px rgb(168 123 18 / .9); }
+  .btn-zari:hover { filter: brightness(1.05); }
+  .btn-light { background: rgb(255 255 255 / .12); color: #fff; border: 1.5px solid rgb(255 255 255 / .6); backdrop-filter: blur(4px); }
+  .btn-light:hover { background: rgb(255 255 255 / .22); }
+  .btn-secondary { background: #fff; color: var(--color-maroon); border: 2px solid var(--color-maroon); box-shadow: inset 0 -3px 0 var(--color-rani-light); }
+  .btn-secondary:hover { background-color: #fff6f0; background-image: radial-gradient(circle, rgb(217 169 43 / .5) 0 1px, transparent 1.5px); background-size: 8px 8px; }
+  .btn-danger { background: #fff; color: #a3122a; border: 2px solid #a3122a; }
+  .btn-ghost { background: transparent; color: var(--color-maroon); border: 1.5px solid var(--color-sand); }
+  .btn-ghost:hover { background: var(--color-saffron-light); border-color: var(--color-zari); }
+  .btn-sm { padding: .35rem .85rem; min-height: 34px; font-size: .875rem; }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+  .field-label { display: block; font-weight: 600; margin-bottom: .25rem; }
+  .field-hint { display: block; font-size: .85rem; color: var(--color-muted); margin-bottom: .25rem; }
+  .input { width: 100%; border: 1.5px solid #d8c6a6; border-radius: .7rem; padding: .55rem .75rem; background: #fff; min-height: 44px; }
+  .input:focus { border-color: var(--color-rani); outline: none; box-shadow: 0 0 0 3px rgb(217 169 43 / .35); }
+  .input[aria-invalid="true"] { border-color: #a3122a; }
+  .field-error { color: #a3122a; font-size: .875rem; margin-top: .25rem; }
+
+  .badge { display: inline-flex; align-items: center; gap: .25rem; border-radius: 9999px; padding: .1rem .55rem; font-size: .75rem; font-weight: 600; }
+  .table { width: 100%; border-collapse: collapse; font-size: .925rem; }
+  .table th {
+    text-align: left; font-weight: 600; padding: .55rem .7rem; white-space: nowrap; border-bottom: 2px solid var(--color-zari);
+    background-color: var(--color-sand);
+    background-image: repeating-linear-gradient(0deg, transparent 0 9px, rgb(179 18 92 / .08) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgb(179 18 92 / .08) 9px 10px);
+  }
+  .table td { border-top: 1px solid var(--color-sand); padding: .55rem .7rem; vertical-align: top; }
+  .notice { border-left: 4px solid var(--color-turmeric); background: var(--color-turmeric-light); padding: .75rem 1rem; border-radius: .5rem; }
+  .notice-error { border-left: 4px solid #a3122a; background: #fde8eb; padding: .75rem 1rem; border-radius: .5rem; }
+  .notice-ok { border-left: 4px solid var(--color-leaf); background: var(--color-leaf-light); padding: .75rem 1rem; border-radius: .5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+@media print {
+  .no-print, header, footer, nav, aside, .skip-link { display: none !important; }
+  body { background: #fff !important; }
+  .card { box-shadow: none !important; border: 1px solid #ccc !important; }
+  .prep-sheet { max-width: none !important; }
+  a { text-decoration: none !important; color: inherit !important; }
+}
+
+/* ================= Home carousel: the rangoli stage ================= */
+@layer components {
+  .nv-chaukad-kali { background-color: var(--color-kali); }
+  .nv-khun-morpankhi { background-color: var(--color-morpankhi); }
+  .menu-badge {
+    display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .8rem .3rem .4rem; border-radius: 9999px;
+    background: #fffaf2; color: var(--color-ink); font-weight: 700; font-size: .85rem; letter-spacing: .02em;
+    box-shadow: 0 4px 14px rgb(0 0 0 / .25), inset 0 -2px 0 var(--color-zari);
+  }
+  .hero-carousel { min-height: 560px; }
+  @media (min-width: 1024px) { .hero-carousel { min-height: 640px; } }
+  .carousel-shade {
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0) 0 40px, rgb(255 255 255 / .04) 46px, rgb(0 0 0 / .10) 54px, rgb(0 0 0 / 0) 62px),
+      linear-gradient(90deg, rgb(20 6 12 / .74) 0%, rgb(20 6 12 / .46) 48%, rgb(20 6 12 / .12) 100%);
+  }
+  .hero-carousel h2 em { color: var(--color-zari-light); text-shadow: 0 2px 12px rgb(0 0 0 / .35); }
+  .point-chip {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .85rem; border-radius: 9999px;
+    background: rgb(255 255 255 / .10); border: 1px solid rgb(217 169 43 / .55); color: #fff; font-weight: 600; font-size: .95rem;
+    backdrop-filter: blur(4px);
+  }
+  .carousel-btn {
+    display: grid; place-items: center; height: 2.75rem; width: 2.75rem; border-radius: 9999px; font-size: 1.6rem; line-height: 1;
+    color: #fff; border: 1.5px solid rgb(217 169 43 / .7); background: rgb(255 255 255 / .08); transition: background .2s;
+  }
+  .carousel-btn:hover { background: rgb(255 255 255 / .2); }
+
+  /* Text: the active slide rises in with a stagger; others fade out */
+  .slide-text > * { transition: opacity .6s ease, transform .7s cubic-bezier(.2, .7, .2, 1); }
+  .slide-text[data-state="active"] > * { opacity: 1; transform: none; }
+  .slide-text[data-state="active"] > :nth-child(2) { transition-delay: .08s; }
+  .slide-text[data-state="active"] > :nth-child(3) { transition-delay: .16s; }
+  .slide-text[data-state="active"] > :nth-child(4) { transition-delay: .24s; }
+  .slide-text[data-state="active"] > :nth-child(5) { transition-delay: .32s; }
+  .slide-text:not([data-state="active"]) { pointer-events: none; }
+  .slide-text:not([data-state="active"]) > * { opacity: 0; transform: translateY(18px); }
+
+  /* Stage: glow, slowly turning rangoli and a counter-turning zari ring */
+  .stage-glow { background: radial-gradient(circle, rgb(255 226 170 / .40), rgb(255 226 170 / .08) 55%, transparent 70%); }
+  .stage-rangoli { animation: spin 90s linear infinite; }
+  .stage-ring { border: 2px dashed rgb(245 215 122 / .55); animation: spin 140s linear infinite reverse; }
+
+  /* Dishes spin in from the right and out to the left */
+  .stage-group .stage-main, .stage-group .stage-satellite {
+    transition: transform 1s cubic-bezier(.2, .75, .2, 1), opacity .8s ease;
+    filter: drop-shadow(0 22px 26px rgb(20 6 0 / .45));
+  }
+  .stage-group[data-state="active"] .stage-main { opacity: 1; transform: none; }
+  .stage-group[data-state="active"] .stage-satellite { opacity: 1; transform: none; }
+  .stage-group[data-state="next"] .stage-main { opacity: 0; transform: translateX(22%) rotate(40deg) scale(.7); }
+  .stage-group[data-state="prev"] .stage-main { opacity: 0; transform: translateX(-22%) rotate(-40deg) scale(.7); }
+  .stage-group:not([data-state="active"]) .stage-satellite { opacity: 0; transform: scale(.4) rotate(-30deg); }
+  .dish-bob { animation: bob 7s ease-in-out infinite; }
+
+  .progress-ring { stroke-dasharray: 188.5; stroke-dashoffset: 188.5; animation: ring linear forwards; }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(1.2deg); } }
+@keyframes ring { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-rangoli, .stage-ring, .dish-bob, .progress-ring { animation: none !important; }
+  .progress-ring { stroke-dashoffset: 0; }
 }
