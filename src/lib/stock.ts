@@ -11,6 +11,8 @@ export async function recordMovement(
   tx: Tx,
   m: { ingredientId: string; kind: MovementKind; qty: number; note?: string | null; festivalId?: string | null; actorId?: string | null; costPence?: number | null },
 ) {
+  // Lock the row first: two stock changes at the same moment would otherwise both read the old balance.
+  await tx.$queryRaw`SELECT 1 FROM "Ingredient" WHERE "id" = ${m.ingredientId} FOR UPDATE`;
   const ing = await tx.ingredient.findUniqueOrThrow({ where: { id: m.ingredientId }, select: { stockOnHand: true, unit: true } });
   const { change, balance, clamped } = applyMovement(ing.stockOnHand, m.kind, m.qty, ing.unit);
   await tx.ingredient.update({ where: { id: m.ingredientId }, data: { stockOnHand: balance, stockUpdatedAt: new Date() } });

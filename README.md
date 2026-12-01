@@ -2,7 +2,7 @@
 
 A booking platform for home-cooked Maharashtrian food festivals: an unlimited thali, sittings with limited seats, and limited offerings such as the upvas thali and the non-veg add-on.
 
-**Stack:** Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma (SQLite locally, Postgres in production), Stripe Checkout, Zod, Vitest.
+**Stack:** Next.js 15 (App Router, server actions), React 19, TypeScript, Tailwind CSS 4, Prisma with Postgres (Docker locally), Stripe Checkout, Zod, Vitest.
 
 ## What it does
 
@@ -135,13 +135,20 @@ Sign in as an admin and open `/admin`. The sidebar groups every area, and the da
 
 ## Run it locally
 
+Needs Node 22+ and Docker Desktop (for the local Postgres).
+
 ```powershell
 npm install
 copy .env.example .env      # then fill in the secrets (commands are in the file)
-npm run db:push
+npm run db:up               # starts Postgres in Docker on port 5434
+npm run db:migrate          # creates the tables
 npm run db:seed             # admin user, 46 ingredients, 30 dishes, 2 venues, 2 festivals, offers, loyalty
 npm run dev                 # http://localhost:3000  (or: npm run dev -- -p 3100)
 ```
+
+**Changing the schema:** edit `prisma/schema.prisma`, then `npm run db:migrate -- --name what-changed`. This writes a migration file in `prisma/migrations`: commit it with the change. The live site applies new migrations when it starts.
+
+**Moving data from the old SQLite database:** `npm run db:copy-sqlite` copies every row from `prisma/dev.db` (or the path you give it) into an empty Postgres database. Photo and video files are not in the database: copy the `uploads` folder too.
 
 Log in at `/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env`. Payments start in **test mode**: no money is taken.
 
@@ -176,7 +183,12 @@ Seats are held while the guest pays (at least 30 minutes, which Stripe requires)
 
 ## Deploying
 
-- Use Postgres: set `provider = "postgresql"` in `prisma/schema.prisma` and set `DATABASE_URL`, then run `npx prisma migrate deploy` (create migrations with `prisma migrate dev`). The schema avoids SQLite-only features.
+The site runs as **one Node server** with a **persistent disk** (for uploaded photos and videos) and a **Postgres** database.
+
+- **Database:** create a managed Postgres in a UK or EU region (Neon, Supabase, or your host's own). Set `DATABASE_URL` to its *direct* connection string (not the pooled one), ending `?sslmode=require`.
+- **Build and start:** build with `npm ci && npm run build`. Start with `npm run start:prod`, which applies any new migrations (`prisma migrate deploy`) and then starts the site. Give the server 1–2 GB of memory.
+- **First launch with your local data:** with `DATABASE_URL` pointing at the live database, run `npm run db:deploy`, then `npm run db:copy-sqlite` (or `npm run db:seed` for a fresh start). Copy the `uploads` folder to the server's disk and set `UPLOAD_DIR` to it.
+- **Backups:** turn on your Postgres provider's daily backups and point-in-time restore. For a copy you keep yourself, run `pg_dump --format=custom "$DATABASE_URL" > marathimela-YYYY-MM-DD.dump` (restore with `pg_restore`), and back up the uploads folder too. Test a restore before the first festival.
 - Set `APP_URL` to the public https URL. Use new `AUTH_SECRET` and `APP_ENCRYPTION_KEY` values; changing the key later makes saved Stripe keys unreadable, so you'd re-enter them.
 - Simulated payments are refused in production. Don't set `ALLOW_SIMULATED_PAYMENTS` on the live site.
 - Run behind HTTPS. Security headers (CSP, HSTS, frame-deny, nosniff) are set in `next.config.ts`.

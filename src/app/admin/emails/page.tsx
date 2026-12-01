@@ -20,7 +20,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   const kind = sp.kind && sp.kind in EMAIL_KINDS ? sp.kind : undefined;
   const status = sp.status && sp.status in EMAIL_STATUS ? sp.status : undefined;
   const q = sp.q?.trim().slice(0, 120) || undefined;
-  const where = { kind, status, ...(q ? { OR: [{ to: { contains: q } }, { subject: { contains: q } }] } : {}) };
+  const where = { kind, status, ...(q ? { OR: [{ to: { contains: q, mode: "insensitive" as const } }, { subject: { contains: q, mode: "insensitive" as const } }] } : {}) };
   const [rows, total, failed] = await Promise.all([
     db.emailLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE, take: PAGE, select: { id: true, to: true, subject: true, kind: true, status: true, error: true, createdAt: true } }),
     db.emailLog.count({ where }),

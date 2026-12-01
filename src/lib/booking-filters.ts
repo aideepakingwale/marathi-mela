@@ -9,6 +9,6 @@ export function bookingWhere(f: BookingFilter): Prisma.BookingWhereInput {
   if (f.festival) where.festivalId = f.festival;
   if (f.status && (BOOKING_STATUSES as readonly string[]).includes(f.status)) where.status = f.status;
   const q = f.q?.trim().slice(0, 100);
-  if (q) where.OR = [{ reference: { contains: q.toUpperCase() } }, { user: { email: { contains: q.toLowerCase() } } }, { user: { name: { contains: q } } }, { phone: { contains: q.replace(/\s/g, "") } }];
+  if (q) where.OR = [{ reference: { contains: q, mode: "insensitive" } }, { user: { email: { contains: q, mode: "insensitive" } } }, { user: { name: { contains: q, mode: "insensitive" } } }, { phone: { contains: q.replace(/\s/g, "") } }];
   return where;
 }

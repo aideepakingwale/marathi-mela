@@ -14,7 +14,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const query = q?.trim().slice(0, 100);
   const where = {
     ...(role === "ADMIN" ? { role: "ADMIN" } : {}),
-    ...(query ? { OR: [{ email: { contains: query.toLowerCase() } }, { name: { contains: query } }] } : {}),
+    ...(query ? { OR: [{ email: { contains: query, mode: "insensitive" as const } }, { name: { contains: query, mode: "insensitive" as const } }] } : {}),
   };
   const [users, admins, total] = await Promise.all([
     db.user.findMany({ where, orderBy: [{ role: "asc" }, { createdAt: "desc" }], take: 100,

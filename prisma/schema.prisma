@@ -1,14 +1,14 @@
 // Marathi Food Mela booking platform
-// SQLite for local development; switch provider to "postgresql" for production.
-// Enumerated values are stored as strings and validated in src/lib/validation.ts,
-// so the schema works unchanged on both databases.
+// Postgres everywhere: Docker locally (`npm run db:up`), a managed Postgres in production.
+// Schema changes go through migrations in prisma/migrations (`npm run db:migrate -- --name what-changed`).
+// Enumerated values are stored as strings and validated in src/lib/validation.ts.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
