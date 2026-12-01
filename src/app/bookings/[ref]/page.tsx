@@ -8,7 +8,8 @@ import { formatPence } from "@/lib/money";
 import { formatDate, formatDateTime, formatTime } from "@/lib/time";
 import { Rangoli } from "@/components/motifs";
 import { RefreshWhilePending } from "./refresh";
-import { cancelPendingAction } from "../actions";
+import { expireStaleHolds } from "@/lib/bookings";
+import { cancelPendingAction, resumePaymentAction } from "../actions";
 
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -21,10 +22,11 @@ const STATUS: Record<string, { text: string; cls: string }> = {
   REFUNDED: { text: "Refunded", cls: "bg-sand text-muted" },
 };
 
-export default async function BookingPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ paid?: string; cancelled?: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ paid?: string; cancelled?: string; payerror?: string }> }) {
   const { ref } = await params;
   const sp = await searchParams;
   const user = await requireUser(`/bookings/${ref}`);
+  await expireStaleHolds(); // so a hold that has just run out shows as expired, not "pay now"
   const b = await db.booking.findUnique({ where: { reference: ref }, include: { festival: { include: { venue: true } }, sitting: true, lines: true, offer: true } });
   if (!b || (b.userId !== user.id && user.role !== "ADMIN")) notFound();
   const pendingAfterPay = b.status === "PENDING_PAYMENT" && sp.paid === "1";
@@ -47,7 +49,14 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           )}
           {b.status !== "CONFIRMED" && <h1 className="text-3xl">Booking {b.reference}</h1>}
           {pendingAfterPay && <p className="mt-4 notice" role="status">We’re confirming your payment with the bank. This page updates by itself.</p>}
-          {sp.cancelled === "1" && b.status === "PENDING_PAYMENT" && <p className="mt-4 notice">Payment was cancelled. Your seats are held until {b.holdExpiresAt ? formatTime(b.holdExpiresAt) : "shortly"}.</p>}
+          {b.status === "PENDING_PAYMENT" && !pendingAfterPay && (
+            <p className="mt-4 notice" role="status">
+              {sp.cancelled === "1" ? "Payment wasn’t finished. " : "This booking isn’t paid yet. "}
+              Your seats are held until <strong>{b.holdExpiresAt ? formatTime(b.holdExpiresAt) : "shortly"}</strong>. Pay before then to keep them.
+            </p>
+          )}
+          {sp.payerror === "1" && b.status === "PENDING_PAYMENT" && <p className="mt-4 notice-error" role="alert">We couldn’t open the payment page. Please try again in a moment. Nothing has been charged.</p>}
+          {(b.status === "EXPIRED" || sp.payerror === "expired") && <p className="mt-4 notice" role="status">The time to pay ran out, so the seats were released and nothing was charged. <Link href={`/festivals/${b.festival.slug}`} className="underline font-semibold">Book again</Link></p>}
 
           <p className="mt-4"><span className={`badge ${st.cls}`}>{st.text}</span></p>
           <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
@@ -81,7 +90,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           )}
           {b.status === "PENDING_PAYMENT" && !pendingAfterPay && (
             <div className="mt-6 flex flex-wrap gap-3">
-              {b.paymentProvider === "SIMULATED" && <Link href={`/checkout/simulated/${b.reference}`} className="btn btn-primary">Complete payment</Link>}
+              <form action={resumePaymentAction}>
+                <input type="hidden" name="reference" value={b.reference} />
+                <button className="btn btn-primary" type="submit">Pay now · {formatPence(b.totalPence)}</button>
+              </form>
               <form action={cancelPendingAction}>
                 <input type="hidden" name="reference" value={b.reference} />
                 <button className="btn btn-secondary" type="submit">Cancel booking</button>

@@ -22,6 +22,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   });
   const now = new Date();
   const upcoming = bookings.filter((b) => b.status === "CONFIRMED" && b.sitting.endsAt > now);
+  const unpaid = bookings.filter((b) => b.status === "PENDING_PAYMENT" && (!b.holdExpiresAt || b.holdExpiresAt > now));
   const other = bookings.filter((b) => !upcoming.includes(b));
 
   return (
@@ -29,6 +30,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <p lang="mr" className="font-display text-saffron">नमस्कार, {user.name.split(" ")[0]}</p>
       <h1 className="text-4xl">My bookings</h1>
       <p className="text-muted mt-1">{user.email}</p>
+      {unpaid.map((b) => (
+        <p key={b.id} className="notice mt-4" role="status">
+          <strong>{b.festival.title}</strong> ({b.reference}) isn’t paid yet. Seats are held until {b.holdExpiresAt ? formatTime(b.holdExpiresAt) : "shortly"}.{" "}
+          <Link href={`/bookings/${b.reference}`} className="underline font-semibold">Finish paying</Link>
+        </p>
+      ))}
       {password === "changed" && <p className="notice-ok mt-4" role="status">Your password has been changed and you’re logged in. Any other devices have been logged out.</p>}
 
       {member.scheme.enabled && (

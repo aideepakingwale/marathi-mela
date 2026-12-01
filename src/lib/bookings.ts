@@ -9,6 +9,7 @@ import { balanceOf, redeemablePoints } from "./loyalty-math";
 import { earnForBooking, getScheme, returnRedeemedPoints, reverseEarnedPoints } from "./loyalty";
 import { audit } from "./audit";
 import { emailBookingConfirmed } from "./notify";
+import { canResume, resumeStep } from "./checkout-resume";
 
 export { BookingError };
 
@@ -157,8 +158,11 @@ export async function createPendingBooking(input: CreateInput) {
   throw new BookingError("The booking system is busy. Please try again.");
 }
 
-/** Starts payment and returns the URL to send the customer to. */
-export async function startPayment(bookingId: string, customerEmail: string): Promise<string> {
+/**
+ * Starts payment and returns the URL to send the customer to.
+ * `fresh` opens a new Stripe checkout when an earlier one for this booking has closed.
+ */
+export async function startPayment(bookingId: string, customerEmail: string, fresh = false): Promise<string> {
   const booking = await db.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { lines: true, festival: true } });
   if (booking.paymentProvider === "FREE") {
     await confirmBooking(booking.id, "FREE", 0, "free");
@@ -190,11 +194,38 @@ export async function startPayment(bookingId: string, customerEmail: string): Pr
       success_url: `${appUrl()}/bookings/${booking.reference}?paid=1`,
       cancel_url: `${appUrl()}/bookings/${booking.reference}?cancelled=1`,
     },
-    { idempotencyKey: `checkout-${booking.id}` },
+    { idempotencyKey: fresh ? `checkout-${booking.id}-${Date.now()}` : `checkout-${booking.id}` },
   );
-  await db.booking.update({ where: { id: booking.id }, data: { paymentRef: session.id } });
+  // Hold the seats at least as long as the checkout stays open (a new checkout must last 30 minutes).
+  const sessionEnds = new Date((session.expires_at + 60) * 1000);
+  const hold = booking.holdExpiresAt && booking.holdExpiresAt > sessionEnds ? booking.holdExpiresAt : sessionEnds;
+  await db.booking.update({ where: { id: booking.id }, data: { paymentRef: session.id, holdExpiresAt: hold } });
   if (!session.url) throw new BookingError("Payment could not be started");
   return session.url;
+}
+
+/**
+ * For a guest coming back to an unpaid booking: returns where to send them.
+ * An open Stripe checkout is reused, so they can't be charged twice; a closed one is replaced.
+ */
+export async function resumePayment(bookingId: string, customerEmail: string): Promise<string> {
+  const booking = await db.booking.findUniqueOrThrow({ where: { id: bookingId } });
+  const page = `/bookings/${booking.reference}`;
+  if (booking.status === "CONFIRMED") return page;
+  if (!canResume(booking)) throw new BookingError("The time to pay for this booking has run out, so the seats have been released. Please book again.");
+  if (booking.paymentProvider !== "STRIPE" || !booking.paymentRef?.startsWith("cs_")) return startPayment(booking.id, customerEmail);
+
+  const client = await stripeClient();
+  if (!client) throw new BookingError("Online payment is not available right now. Please try again later.");
+  const session = await client.stripe.checkout.sessions.retrieve(booking.paymentRef).catch(() => null);
+  const step = resumeStep(session);
+  if (step.kind === "reuse") return step.url;
+  if (step.kind === "paid") {
+    await confirmBooking(booking.id, session!.id, session!.amount_total ?? null, "stripe-resume");
+    return `${page}?paid=1`;
+  }
+  if (step.kind === "waiting") return `${page}?paid=1`;
+  return startPayment(booking.id, customerEmail, true);
 }
 
 /** Marks a booking paid and awards points. Safe to call more than once. A payment after the hold expired is honoured and flagged. */

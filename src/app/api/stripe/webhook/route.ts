@@ -46,7 +46,9 @@ export async function POST(req: Request) {
       case "checkout.session.async_payment_failed": {
         const s = event.data.object as Stripe.Checkout.Session;
         const bookingId = s.metadata?.bookingId ?? s.client_reference_id;
-        if (bookingId) await releaseBooking(bookingId, "EXPIRED", null);
+        // Only the booking's current checkout counts: a guest who came back to pay may have been given a newer one.
+        const current = bookingId ? await db.booking.findUnique({ where: { id: bookingId }, select: { paymentRef: true } }) : null;
+        if (bookingId && (!current?.paymentRef || current.paymentRef === s.id)) await releaseBooking(bookingId, "EXPIRED", null);
         break;
       }
       case "charge.refunded": {

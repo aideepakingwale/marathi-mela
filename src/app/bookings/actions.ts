@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { confirmBooking, releaseBooking } from "@/lib/bookings";
+import { BookingError, confirmBooking, releaseBooking, resumePayment } from "@/lib/bookings";
 import { simulatedAllowed } from "@/lib/payments";
 
 async function ownPending(reference: string) {
@@ -22,6 +22,20 @@ export async function simulatePaymentAction(form: FormData) {
     await confirmBooking(booking.id, `SIM-${Date.now()}`, booking.totalPence, "simulated");
   }
   redirect(`/bookings/${reference}?paid=1`);
+}
+
+/** "Pay now" on an unpaid booking: back to the open checkout, or a new one if it has closed. */
+export async function resumePaymentAction(form: FormData) {
+  const reference = String(form.get("reference") ?? "");
+  const { user, booking } = await ownPending(reference);
+  let url: string;
+  try {
+    url = await resumePayment(booking.id, user.email);
+  } catch (e) {
+    if (!(e instanceof BookingError)) console.error("resume payment failed", e);
+    redirect(`/bookings/${reference}?payerror=${e instanceof BookingError && /run out/.test(e.message) ? "expired" : "1"}`);
+  }
+  redirect(url);
 }
 
 export async function cancelPendingAction(form: FormData) {
