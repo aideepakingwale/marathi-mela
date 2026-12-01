@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { getContent } from "@/lib/site-content";
 import { ADMIN_NAV } from "./admin-nav";
+import { MarathiTyping } from "@/components/marathi-typing";
 
 export async function generateMetadata(): Promise<Metadata> {
   const g = await getContent("general");
@@ -36,6 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </nav>
       </aside>
       <div className="min-w-0">{children}</div>
+      <MarathiTyping />
     </div>
   );
 }
