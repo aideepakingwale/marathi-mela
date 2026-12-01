@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { getContent } from "@/lib/site-content";
 import { ADMIN_NAV } from "./admin-nav";
-import { MarathiTyping } from "@/components/marathi-typing";
+import { MarathiTyping } from "marathi-phonetic/react";
 
 export async function generateMetadata(): Promise<Metadata> {
   const g = await getContent("general");
