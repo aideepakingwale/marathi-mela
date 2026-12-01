@@ -15,6 +15,7 @@ import {
   addFestivalMenuItemAction, addSittingAction, addTicketTypeAction, deleteSittingAction, deleteTicketTypeAction,
   removeFestivalMenuItemAction, toggleTicketTypeAction, updateSittingCapacityAction, updateTicketCapacityAction,
 } from "../../festival-actions";
+import { sendRemindersAction } from "../../email-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Manage festival" };
@@ -41,6 +42,10 @@ export default async function EditFestivalPage({ params, searchParams }: { param
     db.menuItem.findMany({ where: { active: true }, orderBy: [{ category: "asc" }, { name: "asc" }], select: { id: true, name: true, nameMr: true, defaultPricePence: true, diet: true } }),
   ]);
   if (!festival) notFound();
+  const [toRemind, reminded] = await Promise.all([
+    db.booking.count({ where: { festivalId: festival.id, status: "CONFIRMED", reminderSentAt: null, sitting: { startsAt: { gt: new Date() } } } }),
+    db.booking.count({ where: { festivalId: festival.id, status: "CONFIRMED", reminderSentAt: { not: null } } }),
+  ]);
 
   const sold = soldByTicket(festival.ticketTypes.flatMap((t) => t.bookingLines));
   const totalCap = festival.sittings.reduce((s, x) => s + x.capacity, 0);
@@ -69,6 +74,23 @@ export default async function EditFestivalPage({ params, searchParams }: { param
           <Stat label="Venue" value={festival.venue.name} />
         </div>
       </div>
+
+      {/* Reminder emails */}
+      <section className="card p-5 space-y-3" aria-labelledby="remind-h">
+        <h2 id="remind-h" className="text-2xl">Reminder emails</h2>
+        <p className="text-muted text-sm">A “see you soon” email with the time, address, dress code and your guest instructions. Send it two or three days before the festival. Each guest gets it once; guests who book later can be sent theirs by pressing again.</p>
+        <p className="text-sm"><strong>{toRemind}</strong> confirmed booking{toRemind === 1 ? "" : "s"} still to remind · {reminded} already reminded</p>
+        {/* The form stays on the page after sending, so its result message stays visible. */}
+        <ActionForm action={sendRemindersAction} className="space-y-3">
+          <input type="hidden" name="festivalId" value={festival.id} />
+          {toRemind > 0 && (
+            <>
+              <Checkbox name="confirm" label={`Yes, email ${toRemind} guest${toRemind === 1 ? "" : "s"} now`} />
+              <SubmitButton className="btn btn-secondary" pendingText="Sending…">Send reminders</SubmitButton>
+            </>
+          )}
+        </ActionForm>
+      </section>
 
       {/* Sittings */}
       <section>

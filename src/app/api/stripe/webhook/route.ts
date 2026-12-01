@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { stripeClient } from "@/lib/payments";
 import { confirmBooking, releaseBooking, settleRefundPoints } from "@/lib/bookings";
 import { audit } from "@/lib/audit";
+import { emailBookingRefunded } from "@/lib/notify";
 
 export const runtime = "nodejs";
 
@@ -56,6 +57,7 @@ export async function POST(req: Request) {
           if (res.count) {
             await settleRefundPoints(bookingId);
             await audit(null, "booking.refunded", "Booking", bookingId, { charge: c.id });
+            await emailBookingRefunded(bookingId);
           }
         }
         break;

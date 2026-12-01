@@ -3,6 +3,9 @@ import { requireAdmin } from "@/lib/auth";
 import { formatDateTime } from "@/lib/time";
 import { FESTIVAL_SECTIONS, label } from "@/lib/constants";
 import { updateWaitlistStatusAction } from "../festival-actions";
+import { emailWaitlistAction } from "../email-actions";
+import { ActionForm } from "@/components/action-form";
+import { SubmitButton } from "@/components/form";
 
 export const metadata = { title: "Waitlist" };
 export const dynamic = "force-dynamic";
@@ -31,7 +34,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl">Waitlist and interest</h1>
-        <p className="text-muted">Guests who asked to be told when seats or a sold-out offering come free. Use it to decide whether to add a sitting or cook more.</p>
+        <p className="text-muted">Guests who asked to be told when seats or a sold-out offering come free. Use it to decide whether to add a sitting or cook more. When seats free up, use <strong>Email: seats free</strong> to tell a guest; they’re marked as contacted.</p>
       </div>
       <form method="get" className="card p-4 grid gap-3 sm:grid-cols-[2fr_1fr_auto] items-end">
         <label className="block"><span className="block text-sm font-semibold mb-1">Festival</span>
@@ -70,13 +73,19 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
                 <td className="max-w-xs">{r.note ?? ""}</td>
                 <td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
                 <td>
-                  <form action={updateWaitlistStatusAction} className="flex gap-2">
+                  <form key={r.status} action={updateWaitlistStatusAction} className="flex gap-2">
                     <input type="hidden" name="id" value={r.id} />
                     <select name="status" defaultValue={r.status} className="input py-1" aria-label={`Status for ${r.user.name}`}>
                       {STATUSES.map((s) => <option key={s} value={s}>{s.toLowerCase()}</option>)}
                     </select>
                     <button className="btn btn-ghost btn-sm">Save</button>
                   </form>
+                  {(r.status === "WAITING" || r.status === "CONTACTED") && (
+                    <ActionForm action={emailWaitlistAction} className="mt-2 space-y-1">
+                      <input type="hidden" name="id" value={r.id} />
+                      <SubmitButton className="btn btn-secondary btn-sm" pendingText="Sending…">{r.status === "CONTACTED" ? "Email again" : "Email: seats free"}</SubmitButton>
+                    </ActionForm>
+                  )}
                 </td>
               </tr>
             ))}

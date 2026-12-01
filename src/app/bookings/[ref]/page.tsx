@@ -88,7 +88,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               </form>
             </div>
           )}
-          {b.festival.cancellationPolicy && b.status === "CONFIRMED" && <p className="mt-4 text-sm text-muted"><strong>Cancellation:</strong> {b.festival.cancellationPolicy} To cancel, reply to your confirmation or call us with your reference.</p>}
+          {b.festival.cancellationPolicy && b.status === "CONFIRMED" && <p className="mt-4 text-sm text-muted"><strong>Cancellation:</strong> {b.festival.cancellationPolicy} To cancel, reply to your confirmation email with your reference.</p>}
         </div>
       </div>
       <p className="mt-6 text-center"><Link href="/account" className="underline">All my bookings</Link></p>

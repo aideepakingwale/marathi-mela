@@ -33,6 +33,10 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
     db.booking.count({ where }),
     db.booking.aggregate({ where: { ...where, status: "CONFIRMED" }, _sum: { totalPence: true, seats: true }, _count: true }),
   ]);
+  // An email to the guest whose latest attempt failed (confirmation, refund or reminder) is flagged on the booking.
+  const mails = await db.emailLog.findMany({ where: { bookingId: { in: bookings.map((b) => b.id) } }, orderBy: { createdAt: "asc" }, select: { bookingId: true, kind: true, status: true } });
+  const lastByKind = new Map(mails.map((m) => [`${m.bookingId}|${m.kind}`, m.status]));
+  const mailFailed = new Set([...lastByKind].filter(([, st]) => st === "FAILED").map(([k]) => k.split("|")[0]));
   const qs = new URLSearchParams(Object.entries({ festival: sp.festival ?? "", status: sp.status ?? "", q: sp.q ?? "" }).filter(([, v]) => v));
   const pages = Math.ceil(total / PAGE);
 
@@ -76,7 +80,8 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-mono font-bold">{b.reference} <span className={`badge ${STATUS_STYLE[b.status] ?? ""}`}>{b.status.replace("_", " ").toLowerCase()}{b.status === "PENDING_PAYMENT" && !held ? " (hold expired)" : ""}</span>
-                    {b.checkedInAt && <span className="badge bg-[#e3f1e5] text-leaf ml-1">checked in {formatTime(b.checkedInAt)}</span>}</p>
+                    {b.checkedInAt && <span className="badge bg-[#e3f1e5] text-leaf ml-1">checked in {formatTime(b.checkedInAt)}</span>}
+                    {mailFailed.has(b.id) && <Link href={`/admin/emails?q=${encodeURIComponent(b.user.email)}`} className="badge bg-[#fbe3e3] text-[#9b1c1c] ml-1 underline">email failed: resend</Link>}</p>
                   <p className="font-semibold mt-1">{b.user.name} <span className="font-normal text-muted">· {b.user.email}{b.phone ? ` · ${b.phone}` : ""}</span></p>
                   <p className="text-sm text-muted">{b.festival.title} · {b.sitting.label}, {formatDateTime(b.sitting.startsAt)}</p>
                   <p className="text-sm mt-1">{b.lines.map((l) => `${l.quantity} × ${l.name}`).join(", ")}</p>

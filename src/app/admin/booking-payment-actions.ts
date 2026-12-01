@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
 import { releaseBooking, settleRefundPoints } from "@/lib/bookings";
+import { emailBookingRefunded } from "@/lib/notify";
 import { checkStripeKeys, getPaymentConfig, simulatedAllowed, stripeClient } from "@/lib/payments";
 import { fieldErrors, paymentConfigSchema, type FormState } from "@/lib/validation";
 
@@ -49,8 +50,11 @@ export async function refundBookingAction(_: FormState, form: FormData): Promise
   await db.booking.update({ where: { id }, data: { status: "REFUNDED" } });
   await settleRefundPoints(id);
   await audit(admin.id, "booking.refunded", "Booking", id, { total: b.totalPence, provider: b.paymentProvider });
+  const mail = await emailBookingRefunded(id);
   revalidatePath("/admin/bookings");
-  return { ok: true, message: `Refunded ${b.reference}. The seats are free again.` };
+  return mail.ok
+    ? { ok: true, message: `Refunded ${b.reference}. The seats are free again${mail.status === "SENT" ? " and the guest has been emailed" : ""}.` }
+    : { ok: true, message: `Refunded ${b.reference}. The seats are free again, but the email to the guest failed: resend it from Admin → Emails.` };
 }
 
 /* ---------- Payment configuration ---------- */

@@ -39,6 +39,7 @@ export const ADMIN_NAV: { group: string; items: AdminArea[] }[] = [
   {
     group: "Settings",
     items: [
+      { href: "/admin/emails", label: "Emails", icon: "✉️", about: "Every email sent to guests (confirmations, refunds, reminders, waitlist alerts): check what went out, see failures and send again." },
       { href: "/admin/users", label: "Admin users", icon: "👥", about: "Grant or remove admin access. You can’t remove yourself or the last admin." },
       { href: "/admin/audit", label: "Audit log", icon: "📜", about: "A record of every change made in this panel: who, what and when." },
     ],

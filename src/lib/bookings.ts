@@ -8,6 +8,7 @@ import { chooseOffer, offerDiscount } from "./offers";
 import { balanceOf, redeemablePoints } from "./loyalty-math";
 import { earnForBooking, getScheme, returnRedeemedPoints, reverseEarnedPoints } from "./loyalty";
 import { audit } from "./audit";
+import { emailBookingConfirmed } from "./notify";
 
 export { BookingError };
 
@@ -213,6 +214,7 @@ export async function confirmBooking(bookingId: string, paymentRef: string, amou
   }
   await earnForBooking(booking);
   await audit(null, late ? "booking.confirmed_late" : "booking.confirmed", "Booking", booking.id, { paymentRef, actor, previous: booking.status });
+  await emailBookingConfirmed(booking.id); // never throws; a failed email is logged and can be resent from Admin → Emails
   return db.booking.findUnique({ where: { id: booking.id } });
 }
 

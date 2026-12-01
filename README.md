@@ -152,6 +152,19 @@ npm run lint
 npm run build
 ```
 
+## Emails
+
+The site emails guests at these moments:
+
+- **Booking confirmed**: details, receipt, guest instructions and a calendar invite (.ics). Sent when the payment is confirmed, including free bookings.
+- **Refund**: when you refund from Admin → Bookings, or when a refund made in the Stripe dashboard comes back through the webhook.
+- **Reminder**: "see you soon", sent from the festival's page in the admin panel (Reminder emails). Each guest gets it once.
+- **Waitlist**: "seats are free", sent from Admin → Waitlist. The guest is marked as contacted.
+
+Emails go through [Resend](https://resend.com). Set `RESEND_API_KEY` and `EMAIL_FROM` in `.env` (verify the sending domain in Resend first, with its SPF and DKIM records). Replies go to the contact email in Admin → Site content.
+
+Without those settings nothing is sent: each email is written to **Admin → Emails** instead, so you can see exactly what guests would get. On the live site a missing setting is shown as a failure. Admin → Emails lists every email with its status, shows it as the guest sees it, and can send it again. A failed email never undoes a payment or refund.
+
 ## Stripe
 
 1. In the Stripe dashboard (test mode first), create a restricted key with write access to Checkout Sessions and Refunds. A standard secret key also works.
