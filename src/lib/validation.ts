@@ -35,6 +35,18 @@ export const registerSchema = z
   })
   .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Passwords do not match" });
 
+export const forgotPasswordSchema = z.object({
+  email: z.email("Enter a valid email address").trim().toLowerCase().max(120),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(20).max(200),
+    password: z.string().min(10, "Use at least 10 characters").max(128),
+    confirm: z.string(),
+  })
+  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Passwords do not match" });
+
 export const loginSchema = z.object({
   email: z.email("Enter a valid email address").trim().toLowerCase(),
   password: z.string().min(1, "Enter your password"),

@@ -243,6 +243,49 @@ export function testEmail(b: Brand, adminName: string): Email {
   };
 }
 
+export function passwordResetEmail(b: Brand, d: { name: string; url: string; minutes: number }): Email {
+  const subject = `Reset your ${b.siteName} password`;
+  const html = layout(
+    b,
+    `This link works for ${d.minutes} minutes`,
+    `<h1 style="font-size:24px;margin:0 0 12px;color:${C.maroon}">Reset your password</h1>
+<p style="margin:0">Hello ${esc(firstName(d.name))}, someone asked to reset the password for your ${esc(b.siteName)} account. If it was you, choose a new password here:</p>
+${button(d.url, "Choose a new password")}
+<p style="margin:0;font-size:14px;color:${C.muted}">The link works once, for ${d.minutes} minutes. If the button doesn't work, copy this into your browser:<br><a href="${esc(d.url)}" style="color:${C.maroon};word-break:break-all">${esc(d.url)}</a></p>
+<p style="margin:16px 0 0;font-size:14px;color:${C.muted}">If you didn't ask for this, ignore this email: your password stays as it is.</p>`,
+  );
+  const text = [
+    `Hello ${firstName(d.name)},`,
+    "",
+    `Someone asked to reset the password for your ${b.siteName} account. If it was you, choose a new password here:`,
+    d.url,
+    "",
+    `The link works once, for ${d.minutes} minutes.`,
+    "If you didn't ask for this, ignore this email: your password stays as it is.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export function passwordChangedEmail(b: Brand, d: { name: string; when: Date }): Email {
+  const subject = `Your ${b.siteName} password was changed`;
+  const at = `${formatDate(d.when)} at ${formatTime(d.when)}`;
+  const help = b.contactEmail ? `write to ${b.contactEmail} straight away` : "reply to this email straight away";
+  const html = layout(
+    b,
+    "If this wasn't you, tell us now",
+    `<h1 style="font-size:24px;margin:0 0 12px;color:${C.maroon}">Your password was changed</h1>
+<p style="margin:0">Hello ${esc(firstName(d.name))}, the password for your ${esc(b.siteName)} account was changed on ${esc(at)}. Any other devices that were logged in have been logged out.</p>
+<p style="margin:12px 0 0">If this wasn't you, ${esc(help)}.</p>`,
+  );
+  const text = [
+    `Hello ${firstName(d.name)},`,
+    "",
+    `The password for your ${b.siteName} account was changed on ${at}. Any other devices that were logged in have been logged out.`,
+    `If this wasn't you, ${help}.`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 /** A calendar invite (.ics) for a booking, so guests can add the sitting to their diary. */
 export function bookingIcs(b: Brand, d: BookingEmailData, now = new Date()): string {
   const stamp = (x: Date) => x.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");

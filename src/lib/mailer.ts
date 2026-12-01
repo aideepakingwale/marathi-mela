@@ -18,6 +18,8 @@ export type OutgoingEmail = {
   userId?: string | null;
   /** Stops the same email going twice if a request is retried, e.g. `booking-confirmed-<id>`. */
   idempotencyKey?: string;
+  /** Text to blank out of the logged copy, such as a password reset link, so admins never see it. */
+  logRedact?: string[];
 };
 export type SendResult = { ok: boolean; status: "SENT" | "FAILED" | "LOGGED"; logId: string | null; error?: string };
 
@@ -78,12 +80,13 @@ export async function sendEmail(m: OutgoingEmail): Promise<SendResult> {
   }
 
   if (error) console.error(`email ${m.kind} to ${m.to} failed: ${error}`);
+  const redact = (s: string) => (m.logRedact ?? []).reduce((acc, r) => (r ? acc.split(r).join("[link removed]") : acc), s);
   let logId: string | null = null;
   try {
     const log = await db.emailLog.create({
       data: {
         to: m.to, subject: m.subject, kind: m.kind, status, provider: setup.provider, providerId, error: error ?? null,
-        html: m.html, text: m.text, attachments: m.attachments?.length ? JSON.stringify(m.attachments) : null,
+        html: redact(m.html), text: redact(m.text), attachments: m.attachments?.length ? JSON.stringify(m.attachments) : null,
         replyTo: m.replyTo ?? null, bookingId: m.bookingId ?? null, userId: m.userId ?? null,
       },
     });

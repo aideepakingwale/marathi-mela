@@ -4,7 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "mm_session";
 export const SESSION_DAYS = 7;
 
-export type SessionClaims = { sub: string; role: "CUSTOMER" | "ADMIN"; name: string };
+export type SessionClaims = { sub: string; role: "CUSTOMER" | "ADMIN"; name: string; /** User.sessionVersion when signed in */ ver: number };
 
 function secret(): Uint8Array {
   const s = process.env.AUTH_SECRET;
@@ -13,7 +13,7 @@ function secret(): Uint8Array {
 }
 
 export async function signSession(claims: SessionClaims): Promise<string> {
-  return new SignJWT({ role: claims.role, name: claims.name })
+  return new SignJWT({ role: claims.role, name: claims.name, ver: claims.ver })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(claims.sub)
     .setIssuedAt()
@@ -26,7 +26,7 @@ export async function verifySession(token: string | undefined): Promise<SessionC
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
     if (!payload.sub || (payload.role !== "CUSTOMER" && payload.role !== "ADMIN")) return null;
-    return { sub: payload.sub, role: payload.role, name: String(payload.name ?? "") };
+    return { sub: payload.sub, role: payload.role, name: String(payload.name ?? ""), ver: Number(payload.ver ?? 0) || 0 };
   } catch {
     return null;
   }

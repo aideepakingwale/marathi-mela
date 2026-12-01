@@ -40,10 +40,14 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
           {files.length > 0 && (<><dt className="font-semibold">Attached</dt><dd>{files.join(", ")}</dd></>)}
         </dl>
       </div>
-      <ActionForm action={resendEmailAction} className="space-y-2">
-        <input type="hidden" name="id" value={e.id} />
-        <SubmitButton className="btn btn-secondary btn-sm" pendingText="Sending…">Send again</SubmitButton>
-      </ActionForm>
+      {e.kind === "PASSWORD_RESET" ? (
+        <p className="text-sm text-muted">The reset link is removed from the log for safety, so this email can’t be sent again. The guest can ask for a new link from “Forgot your password?” on the log-in page.</p>
+      ) : (
+        <ActionForm action={resendEmailAction} className="space-y-2">
+          <input type="hidden" name="id" value={e.id} />
+          <SubmitButton className="btn btn-secondary btn-sm" pendingText="Sending…">Send again</SubmitButton>
+        </ActionForm>
+      )}
       <section aria-labelledby="preview-h" className="space-y-2">
         <h2 id="preview-h" className="text-xl">As the guest sees it</h2>
         {/* Sandboxed: the email's HTML can't run scripts or reach this page. */}

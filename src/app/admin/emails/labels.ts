@@ -4,6 +4,8 @@ export const EMAIL_KINDS: Record<string, string> = {
   BOOKING_REFUNDED: "Refund",
   REMINDER: "Reminder",
   WAITLIST: "Waitlist: seats free",
+  PASSWORD_RESET: "Password reset link",
+  PASSWORD_CHANGED: "Password changed",
   TEST: "Test",
 };
 export const EMAIL_STATUS: Record<string, { text: string; cls: string }> = {

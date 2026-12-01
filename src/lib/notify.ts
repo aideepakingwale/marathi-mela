@@ -5,9 +5,10 @@ import { appUrl } from "./payments";
 import { sendEmail, type Attachment, type SendResult } from "./mailer";
 import { FESTIVAL_SECTIONS, label } from "./constants";
 import {
-  bookingConfirmedEmail, bookingIcs, bookingRefundedEmail, reminderEmail, testEmail, waitlistEmail,
+  bookingConfirmedEmail, bookingIcs, bookingRefundedEmail, passwordChangedEmail, passwordResetEmail, reminderEmail, testEmail, waitlistEmail,
   type BookingEmailData, type Brand,
 } from "./email-templates";
+import { RESET_MINUTES, resetUrl } from "./reset-token";
 
 // The emails the site sends to guests. Each function loads what it needs and never throws.
 
@@ -134,10 +135,29 @@ export function emailTest(to: string, adminName: string) {
   });
 }
 
+/** The "forgot password" email. The link is blanked out of the email log, so admins never see it. */
+export function emailPasswordReset(user: { id: string; name: string; email: string }, token: string) {
+  return safely("PASSWORD_RESET", async () => {
+    const b = await brand();
+    return sendEmail({
+      ...passwordResetEmail(b, { name: user.name, url: resetUrl(b.appUrl, token), minutes: RESET_MINUTES }),
+      to: user.email, kind: "PASSWORD_RESET", replyTo: b.contactEmail || null, userId: user.id, logRedact: [token, encodeURIComponent(token)],
+    });
+  });
+}
+
+export function emailPasswordChanged(user: { id: string; name: string; email: string }) {
+  return safely("PASSWORD_CHANGED", async () => {
+    const b = await brand();
+    return sendEmail({ ...passwordChangedEmail(b, { name: user.name, when: new Date() }), to: user.email, kind: "PASSWORD_CHANGED", replyTo: b.contactEmail || null, userId: user.id });
+  });
+}
+
 /** Sends a logged email again, exactly as it was. */
 export async function resendLoggedEmail(logId: string) {
   const log = await db.emailLog.findUnique({ where: { id: logId } });
   if (!log) return failed("Email not found");
+  if (log.kind === "PASSWORD_RESET") return failed("Reset links can't be sent again from here: the guest can ask for a new one on the log-in page");
   let attachments: Attachment[] | undefined;
   try {
     attachments = log.attachments ? (JSON.parse(log.attachments) as Attachment[]) : undefined;

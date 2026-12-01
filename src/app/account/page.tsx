@@ -10,8 +10,9 @@ import { formatDate, formatTime } from "@/lib/time";
 export const metadata: Metadata = { title: "My bookings" };
 export const dynamic = "force-dynamic";
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const user = await requireUser("/account");
+  const { password } = await searchParams;
   await expireStaleHolds();
   const member = await memberSummary(user.id);
   const bookings = await db.booking.findMany({
@@ -28,6 +29,7 @@ export default async function AccountPage() {
       <p lang="mr" className="font-display text-saffron">नमस्कार, {user.name.split(" ")[0]}</p>
       <h1 className="text-4xl">My bookings</h1>
       <p className="text-muted mt-1">{user.email}</p>
+      {password === "changed" && <p className="notice-ok mt-4" role="status">Your password has been changed and you’re logged in. Any other devices have been logged out.</p>}
 
       {member.scheme.enabled && (
         <section className="mt-6 card p-5 bg-gradient-to-r from-turmeric-light to-saffron-light" aria-labelledby="loyalty-h">
